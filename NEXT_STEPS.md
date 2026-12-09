@@ -48,6 +48,8 @@ Proxmox VM (q35, 15 GB disks), Debian Live 13.7.0 standard (kernel 6.12.107), in
 
 Found during the review, deliberately not changed because they alter boot behaviour or need a decision. Verify on a VM before changing.
 
+Status checked against the code on 2026-12-09: 3.1, 3.2, 3.3 and 3.5 are still open, 3.4 and 3.7 are notes, 3.6 and 3.8 are fixed.
+
 ### 3.1 rEFInd never uses `refind_linux.conf`
 
 - Where: `tasks/12_3-install_refind.yml` (template `refind_linux.conf.j2` copied to `{{ zfs_boot_menu_path }}`, `dont_scan_dirs` set from `refind_no_scan_dirs` in `defaults/main.yml`, custom `menuentry "ZFSBootMenu"`).
@@ -76,12 +78,15 @@ Found during the review, deliberately not changed because they alter boot behavi
 
 ### 3.5 Remaining ansible-lint warnings
 
-- Cosmetic only: line length (> 160), comma alignment in a few loop lists, two `when: changed` tasks (`18_5` update-initramfs, `19` ssh restart) that could be handlers (they run on the installed system, so handlers would be safe there).
+- Still present (checked 2026-12-09: 11 line length, 8 commas, 4 jinja spacing, 2 no-handler, 2 risky-shell-pipe).
+- Cosmetic only: line length (> 160), comma alignment in a few loop lists, Jinja spacing, two `when: changed` tasks (`18_5` update-initramfs, `19` ssh restart) that could be handlers (they run on the installed system, so handlers would be safe there).
 - Two intentional `risky-shell-pipe` cases (`01_basic_checks.yml` by-path lookup with `| head -n1`, `15_unmount_chroot.yml` best-effort unmount): `pipefail` would break them; annotate with `noqa` if the warnings bother.
 
-### 3.6 No zstd on the target
+### 3.6 zstd installed too late for the installer's initramfs images (fixed 2026-12-09)
 
-- `update-initramfs` warns `No zstd in /usr/bin:/sbin:/bin, using gzip`: Debian's default `COMPRESS=zstd`, but `zstd` is not installed on the new system. Adding `zstd` to `packages_standard` gives smaller/faster initramfs images.
+- `update-initramfs` warns `No zstd in /usr/bin:/sbin:/bin, using gzip` (Debian's default is `COMPRESS=zstd`).
+- Checked 2026-12-09: `zstd` has been in `packages_standard` (`vars/main.yml`) since `588aef7`, so the installed system does have it. But `packages_standard` is only installed in `19_final_setup.yml`, after every `update-initramfs` run of the installation (`10_install_zfs.yml`, where the warning appears in the test logs, then `12_5`, `13`, `18_5`). Nothing rebuilds the initramfs after step 19, so the images the system first boots with are gzip until the next kernel update or `update-initramfs -u -k all`.
+- Fixed: `zstd` is now in the package list of "Install further required Software and ZFS into chroot" (`10_install_zfs.yml`), so it is present before the first initramfs is built (also kept in `packages_standard`). Not tested in a VM; to be confirmed by the next bare-metal install.
 
 ### 3.7 Test harness notes
 

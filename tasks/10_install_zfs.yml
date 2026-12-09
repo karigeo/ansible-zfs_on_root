@@ -28,6 +28,7 @@
           - wget
           - nano
           - vim
+          - zstd
           - bridge-utils
           - lvm2
           - zfsutils-linux
