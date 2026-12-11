@@ -72,6 +72,16 @@ zfsbootmenu ~ >
 * Select what to boot (or roll back to a snapshot). The connection is closed and the system boots. Dropbear does not run once the system has booted.
 * With `remoteaccess_ip_config: "dhcp"` ZFSBootMenu requests its own lease. Depending on the DHCP server it can get a different address than the installed system (e.g. a reservation for the MAC address that is not applied), use `"static"` if the address must be known.
 
+### Network Limits: Bonds, Bridges and VLANs
+
+ZFSBootMenu has its own network configuration, independent of `ipv4`: it brings up `remoteaccess_device` alone and untagged, as a plain DHCP or static interface. That is enough when the interface reaches the network by itself, but remote unlock does not work (the console prompt still does) if:
+
+* the interface is a **bond slave** (`ipv4.bonds`): with `802.3ad` the switch usually forwards nothing to a lone port, with `active-backup` it works only while this port is the active one,
+* the network is a **tagged VLAN** (e.g. management on `vmbr0.50`): without a tag the interface cannot reach it,
+* `remoteaccess_device` names a **bond, bridge or VLAN** from `ipv4`: only physical interfaces are supported.
+
+The role prints a warning or note for these cases when it configures Dropbear. Use a physical interface that reaches the network untagged and alone, for example a spare port or a switch port with a native VLAN.
+
 ### Changing the Dropbear Banner Text
 
 The banner is defined in `templates/dracut_banner.txt.j2` and placed at `/etc/zfsbootmenu/dracut.conf.d/banner.txt`. After modifying that file, regenerate the image with `sudo generate-zbm --debug`.

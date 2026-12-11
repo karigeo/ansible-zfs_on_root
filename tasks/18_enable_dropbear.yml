@@ -69,6 +69,39 @@
         replace: '#\1'
 
     # [ Setup Dracut Networking for Dropbear ]#################################
+    # The image brings up one physical interface on its own, see docs/dropbear-settings.md.
+    # Only a message: the unlock prompt on the console works regardless.
+    - name: Warn if the remote access device is not a physical interface
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: remoteaccess_device '{{ apply_dropbear_settings.remoteaccess_device }}' is a bond, bridge or VLAN of ipv4.
+          ZFSBootMenu can only bring up a physical interface, so remote unlock will probably not work.
+          Use a physical interface that reaches the network on its own.
+      when:
+        - >-
+          apply_dropbear_settings.remoteaccess_device in
+          (ipv4.bonds | default([], true) + ipv4.bridges | default([], true) + ipv4.vlans | default([], true)) | map(attribute='name')
+
+    - name: Warn if the remote access device is part of a bond
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: remoteaccess_device '{{ apply_dropbear_settings.remoteaccess_device }}' is a slave of a bond.
+          ZFSBootMenu brings it up alone: with 802.3ad (LACP) the switch usually forwards nothing to a lone port,
+          with active-backup it only works while this port is the active one.
+      when:
+        - apply_dropbear_settings.remoteaccess_device in (ipv4.bonds | default([], true) | map(attribute='bond_slaves', default=[]) | flatten)
+
+    - name: Note that the remote access device is brought up untagged
+      ansible.builtin.debug:
+        msg: >-
+          NOTE: ipv4.vlans is configured. ZFSBootMenu brings up '{{ apply_dropbear_settings.remoteaccess_device }}' without a VLAN tag,
+          remote unlock only works if that network is untagged (or the port's native VLAN) for this interface.
+      when:
+        - ipv4.vlans | default([], true) | length > 0
+        - >-
+          apply_dropbear_settings.remoteaccess_device not in
+          (ipv4.bonds | default([], true) + ipv4.bridges | default([], true) + ipv4.vlans | default([], true)) | map(attribute='name')
+
     - name: Find MAC address of device to listen on ({{ apply_dropbear_settings.remoteaccess_device }})
       ansible.builtin.set_fact:
         remoteaccess_macaddress: "{{ ansible_facts[apply_dropbear_settings.remoteaccess_device].macaddress }}"
