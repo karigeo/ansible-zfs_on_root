@@ -290,6 +290,32 @@ network_extra_packages: >-
      + (['vlan'] if (ipv4.vlans | default([], true) | length > 0) else []) }}
 
 ###############################################################################
+# [ ZFSBootMenu network (dropbear) ]###########################################
+# Kernel command line fragment for the network of the ZFSBootMenu image,
+# written to /etc/cmdline.d/dracut-network.conf (18_enable_dropbear.yml).
+# zbm_net_macs (fact, list of MAC addresses, one per entry of zbm_net_aliases)
+# is set by the tasks.
+zbm_net_nic: "{{ apply_dropbear_settings.remoteaccess_device }}"
+
+# Interface names inside the image (not "ethN", which would clash with the kernel's)
+zbm_net_aliases: ['bootif']
+
+# The interface that gets the address
+zbm_net_iface: "bootif"
+
+zbm_net_ifnames: >-
+  {{ zbm_net_aliases | zip(zbm_net_macs) | map('join', ':') | map('regex_replace', '^', 'ifname=') | list }}
+
+zbm_net_ip_arg: >-
+  {{ ('ip=' ~ zbm_net_iface ~ ':' ~ apply_dropbear_settings.remoteaccess_ip_config)
+     if apply_dropbear_settings.remoteaccess_ip_config != 'static'
+     else ('ip=' ~ apply_dropbear_settings.remoteaccess_ip ~ '::' ~ apply_dropbear_settings.remoteaccess_gateway ~ ':'
+           ~ apply_dropbear_settings.remoteaccess_netmask ~ ':' ~ host_name ~ ':' ~ zbm_net_iface ~ ':none') }}
+
+# rd.break: see NEXT_STEPS.md 3.2
+zbm_net_cmdline: "{{ zbm_net_ifnames + [zbm_net_ip_arg, 'rd.break'] }}"
+
+###############################################################################
 # [ Misc ]#####################################################################
 # Exists when the live system was booted in UEFI mode (otherwise legacy BIOS)
 efi_firmware_path: "/sys/firmware/efi"
