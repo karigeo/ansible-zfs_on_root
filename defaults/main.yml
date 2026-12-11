@@ -97,6 +97,8 @@ ipv6:
 # Proxmox VE, the example uses a static IP on a VLAN aware bridge.
 # address_type can be "manual", "static" or "dhcp"; network_address uses CIDR notation.
 # DNS settings are written to /etc/resolv.conf (dns_search_domain "none" to omit it).
+# Optional for every interface, bridge and VLAN: mtu (number, e.g. 9000 for jumbo frames; the
+# system default is kept if omitted). A bridge or VLAN MTU must not exceed the MTU of its ports/parent.
 ipv4:
   interfaces:  # List of physical interfaces
     - name: eno1

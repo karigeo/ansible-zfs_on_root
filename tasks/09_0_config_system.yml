@@ -87,6 +87,18 @@
       loop_control:
         label: "{{ item.name | default('?') }}"
 
+    - name: Confirm interface MTU values are plausible
+      ansible.builtin.assert:
+        that:
+          - item.mtu | string is match('^[0-9]+$')
+          - item.mtu | int >= 68
+          - item.mtu | int <= 65535
+        fail_msg: "ERROR: mtu of '{{ item.name }}' must be a number between 68 and 65535, got '{{ item.mtu }}'"
+        quiet: true
+      loop: "{{ network_stanzas | selectattr('mtu', 'defined') | selectattr('mtu') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
     - name: Copy network config file template
       ansible.builtin.template:
         src: interfaces.j2

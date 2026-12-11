@@ -1,8 +1,13 @@
-{# The gateway line is omitted for "gateway: none" (e.g. for a VLAN interface or a second subnet) #}
-{% macro static_lines(item) %}
+{# Lines shared by all stanza types. "gateway: none" omits the gateway line (e.g. for a VLAN interface or a second subnet) #}
+{% macro common_lines(item) %}
+{% if item.address_type == 'static' %}
     address {{ item.network_address }}
 {% if (item.gateway | default('none')) | string | lower not in ['none', 'null', ''] %}
     gateway {{ item.gateway }}
+{% endif %}
+{% endif %}
+{% if item.mtu | default('') %}
+    mtu {{ item.mtu }}
 {% endif %}
 {% endmacro %}
 auto lo
@@ -13,7 +18,8 @@ iface lo inet loopback
 auto {{ iface.name }}
 {% endif %}
 iface {{ iface.name }} inet {{ iface.address_type }}
-{% if iface.address_type == 'static' %}{{ static_lines(iface) }}{% endif %}
+{% set common = common_lines(iface) %}
+{% if common %}{{ common }}{% endif %}
 
 {% endfor %}
 
@@ -22,7 +28,8 @@ iface {{ iface.name }} inet {{ iface.address_type }}
 auto {{ bridge.name }}
 {% endif %}
 iface {{ bridge.name }} inet {{ bridge.address_type }}
-{% if bridge.address_type == 'static' %}{{ static_lines(bridge) }}{% endif %}
+{% set common = common_lines(bridge) %}
+{% if common %}{{ common }}{% endif %}
     bridge-ports {{ bridge.bridge_ports | join(' ') }}
     bridge-stp off
     bridge-fd 0
@@ -39,7 +46,8 @@ iface {{ bridge.name }} inet {{ bridge.address_type }}
 auto {{ vlan.name }}
 {% endif %}
 iface {{ vlan.name }} inet {{ vlan.address_type }}
-{% if vlan.address_type == 'static' %}{{ static_lines(vlan) }}{% endif %}
+{% set common = common_lines(vlan) %}
+{% if common %}{{ common }}{% endif %}
 {% if vlan.vlan_raw_device | default('') %}
     vlan-raw-device {{ vlan.vlan_raw_device }}
 {% endif %}

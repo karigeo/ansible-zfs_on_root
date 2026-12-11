@@ -100,6 +100,7 @@ ipv4:
 * Use `bridges: []` for a plain host without bridges.
 * `gateway: none` (or leaving `gateway` out) omits the `gateway` line of a static interface, bridge or VLAN. Only one interface should have a gateway.
 * `ipv4.vlans` is optional (`[]` or omitted: nothing is written). Each entry becomes an `iface <name> inet <address_type>` stanza after the bridges, so the VLAN on a VLAN aware bridge (`vmbr0.50`) gets an address for the host itself. The bridge must carry that VLAN (`bridge_vids`). Same keys as the bridges (`address_type`, `network_address`, `gateway`), plus optionally `vlan_raw_device` for names without a dot (`name: vlan50`, `vlan_raw_device: vmbr0`; the VLAN ID is the number at the end of the name).
+* `mtu` (optional, 68-65535) can be set on every interface, bridge and VLAN, e.g. `mtu: 9000` for jumbo frames on a storage network. Without it the system default (1500) stays. A bridge or VLAN must not have a larger MTU than its ports or parent, so set it on the physical interface as well.
 * VLAN interfaces are not used for `/etc/hosts`, which takes the first static bridge or interface address.
 
 ## Disable IPv6 Networking

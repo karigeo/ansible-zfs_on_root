@@ -271,9 +271,14 @@ packages_standard:
 
 ###############################################################################
 # [ Network ]##################################################################
+# All interface, bridge and VLAN entries of ipv4 (for validation)
 # Helpers classic ifupdown needs for the configured interface types (ifupdown2,
 # installed with Proxmox VE later, does not need them). Without them the new
 # system would come up without the VLAN interfaces.
+network_stanzas: >-
+  {{ (ipv4.interfaces | default([], true)) + (ipv4.bridges | default([], true))
+     + (ipv4.vlans | default([], true)) }}
+
 network_extra_packages: >-
   {{ ['vlan'] if (ipv4.vlans | default([], true) | length > 0) else [] }}
 
