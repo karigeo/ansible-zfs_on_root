@@ -38,6 +38,62 @@ if [[ $? -ne 0 ]]; then
   exit
 fi
 
+# The role builds the ZFS module for the running kernel and needs its headers
+# from the archive. A netboot image can boot an older kernel than the one its
+# root filesystem contains (the headers of the old one are gone from the
+# mirror). Then switch to the newer installed kernel with kexec.
+has_headers() {
+  apt-cache policy "linux-headers-$1" 2>/dev/null | grep -q 'Candidate: [^(]'
+}
+RUNNING_KERNEL=$(uname -r)
+if ! has_headers "$RUNNING_KERNEL"; then
+  NEWEST_KERNEL=$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|^/boot/vmlinuz-||' | sort -V | tail -n 1)
+  if [[ -z $NEWEST_KERNEL || $NEWEST_KERNEL == "$RUNNING_KERNEL" ]]; then
+    echo
+    echo "ERROR: the archive has no linux-headers-$RUNNING_KERNEL and there is no newer"
+    echo "kernel installed to switch to. Boot a current Debian Live image instead."
+    exit 1
+  fi
+  if [[ ! -f /boot/initrd.img-$NEWEST_KERNEL ]]; then
+    echo
+    echo "ERROR: found kernel $NEWEST_KERNEL but no /boot/initrd.img-$NEWEST_KERNEL."
+    exit 1
+  fi
+  if ! has_headers "$NEWEST_KERNEL"; then
+    echo
+    echo "ERROR: the archive has no linux-headers-$NEWEST_KERNEL either."
+    echo "Boot a current Debian Live image instead."
+    exit 1
+  fi
+  echo
+  echo "-----------------------------------------------------------------------------"
+  echo "The running kernel $RUNNING_KERNEL has no headers in the archive."
+  echo "Switching to the installed kernel $NEWEST_KERNEL with kexec."
+  echo "This reloads the live system: everything done so far is lost, the system"
+  echo "fetches its root filesystem again and may get a different IP address."
+  echo "When it is back up, run this script again."
+  echo "-----------------------------------------------------------------------------"
+  sudo env DEBIAN_FRONTEND=noninteractive apt install --yes kexec-tools
+  if [[ $? -ne 0 ]]; then
+    echo
+    echo "ERROR: installing kexec-tools failed."
+    exit 1
+  fi
+  # kexec -s (kexec_file_load) is needed when Secure Boot locks down kexec_load
+  sudo kexec -l "/boot/vmlinuz-$NEWEST_KERNEL" --initrd="/boot/initrd.img-$NEWEST_KERNEL" --reuse-cmdline \
+    || sudo kexec -s -l "/boot/vmlinuz-$NEWEST_KERNEL" --initrd="/boot/initrd.img-$NEWEST_KERNEL" --reuse-cmdline
+  if [[ $? -ne 0 ]]; then
+    echo
+    echo "ERROR: loading kernel $NEWEST_KERNEL with kexec failed."
+    exit 1
+  fi
+  sleep 5
+  sync
+  sudo kexec -e
+  echo "ERROR: kexec -e returned, the kernel switch failed."
+  exit 1
+fi
+
 # The QEMU guest agent only makes sense in a QEMU/KVM guest. On bare metal (or
 # other hypervisors) its service waits for a virtio port that never appears.
 PACKAGES="openssh-server vim python3 python3-apt python3-pexpect mdadm btop htop"
