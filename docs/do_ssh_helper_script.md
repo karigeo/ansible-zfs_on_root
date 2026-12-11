@@ -37,6 +37,6 @@ gsettings set org.gnome.desktop.media-handling automount false
 
 The script also installs `vim`, `htop` and `btop`, which is optional. In a QEMU/KVM guest (detected with `systemd-detect-virt`) it also installs and starts `qemu-guest-agent`; on bare metal and other hypervisors it does not.
 
-If the running kernel has no headers in the archive (a netboot image such as iPXE/netboot.xyz can boot an older kernel than its root filesystem contains), the script switches to the newer kernel installed on the live system with `kexec` and stops. The live system reloads, so run `do_ssh.sh` again afterwards. If there is no newer kernel to switch to, boot a current Debian Live image instead. Doing it by hand: `apt install kexec-tools`, then `kexec -l /boot/vmlinuz-<new> --initrd=/boot/initrd.img-<new> --reuse-cmdline && kexec -e`.
+The role needs the modules and headers of the running kernel. The archive only keeps the current kernel, and a netboot image (e.g. iPXE/netboot.xyz) can boot an older kernel than its root filesystem contains, so `/lib/modules` has nothing for it. In that case the script downloads `linux-image-$(uname -r)`, `linux-headers-$(uname -r)` and the matching `-common` and `linux-kbuild` packages from [snapshot.debian.org](https://snapshot.debian.org) (about 125 MB, kept in RAM on the live system) and installs them. Doing it by hand: look up the package versions at `https://snapshot.debian.org/binary/<package>/`, download the four `.deb` files and install them with `apt install ./*.deb`.
 
 [Back to README.md](../README.md)

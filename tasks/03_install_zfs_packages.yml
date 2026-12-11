@@ -70,8 +70,8 @@
   block:
     # Headers of the running kernel, not linux-headers-amd64: the live CD kernel is
     # usually older than the archive, and DKMS only builds for kernels with headers.
-    # Once the archive has moved on, the headers of an old kernel are gone, e.g. when
-    # a netboot image boots an older kernel than its root filesystem contains.
+    # Once the archive has moved on, the headers of an old kernel are gone; do_ssh.sh
+    # then installs them from snapshot.debian.org.
     - name: Refresh the package lists to look for the kernel headers
       ansible.builtin.apt:
         update_cache: true
@@ -90,9 +90,8 @@
           The archive has no linux-headers-{{ ansible_facts['kernel'] }}, so the ZFS
           module cannot be built for the running kernel. The kernel booted on this
           machine is older than the current Debian kernel (typical for a netboot or an
-          old live ISO). Run do_ssh.sh again: it switches to the newer kernel installed
-          on the live system with kexec. Otherwise boot a current Debian Live image
-          (USB stick or virtual media of the latest point release).
+          old live ISO). Run the current do_ssh.sh on the live system: it installs the
+          packages of the running kernel from snapshot.debian.org.
 
     - name: Install supporting packages (assumes Live CD Environment)
       ansible.builtin.apt:

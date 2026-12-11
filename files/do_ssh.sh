@@ -56,60 +56,56 @@ if [[ $? -ne 0 ]]; then
   exit
 fi
 
-# The role builds the ZFS module for the running kernel and needs its headers
-# from the archive. A netboot image can boot an older kernel than the one its
-# root filesystem contains (the headers of the old one are gone from the
-# mirror). Then switch to the newer installed kernel with kexec.
-has_headers() {
-  apt-cache policy "linux-headers-$1" 2>/dev/null | grep -q 'Candidate: [^(]'
-}
-RUNNING_KERNEL=$(uname -r)
-if ! has_headers "$RUNNING_KERNEL"; then
-  NEWEST_KERNEL=$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|^/boot/vmlinuz-||' | sort -V | tail -n 1)
-  if [[ -z $NEWEST_KERNEL || $NEWEST_KERNEL == "$RUNNING_KERNEL" ]]; then
+# The role builds the ZFS module for the running kernel: it needs the modules
+# and headers of exactly that kernel. A netboot image can boot an older kernel
+# than its root filesystem contains (no /lib/modules for it), and the archive
+# only keeps the current kernel. Then fetch the packages of the running kernel
+# from snapshot.debian.org, which keeps every version Debian has published.
+KERNEL=$(uname -r)
+if [[ ! -d /lib/modules/$KERNEL ]] \
+  || ! apt-cache policy "linux-headers-$KERNEL" 2>/dev/null | grep -q 'Candidate: [^(]'; then
+  if [[ $KERNEL != *-amd64 ]]; then
     echo
-    echo "ERROR: the archive has no linux-headers-$RUNNING_KERNEL and there is no newer"
-    echo "kernel installed to switch to. Boot a current Debian Live image instead."
+    echo "ERROR: unexpected kernel $KERNEL, only Debian amd64 kernels are handled."
     exit 1
   fi
-  if [[ ! -f /boot/initrd.img-$NEWEST_KERNEL ]]; then
-    echo
-    echo "ERROR: found kernel $NEWEST_KERNEL but no /boot/initrd.img-$NEWEST_KERNEL."
-    exit 1
-  fi
-  if ! has_headers "$NEWEST_KERNEL"; then
-    echo
-    echo "ERROR: the archive has no linux-headers-$NEWEST_KERNEL either."
-    echo "Boot a current Debian Live image instead."
-    exit 1
-  fi
+  KERNEL_ABI=${KERNEL%-amd64}
   echo
   echo "-----------------------------------------------------------------------------"
-  echo "The running kernel $RUNNING_KERNEL has no headers in the archive."
-  echo "Switching to the installed kernel $NEWEST_KERNEL with kexec."
-  echo "This reloads the live system: everything done so far is lost, the system"
-  echo "fetches its root filesystem again and may get a different IP address."
-  echo "When it is back up, run this script again."
+  echo "The modules or headers of the running kernel $KERNEL are missing."
+  echo "Fetching its packages from snapshot.debian.org (about 125 MB)."
   echo "-----------------------------------------------------------------------------"
-  sudo env DEBIAN_FRONTEND=noninteractive apt install --yes kexec-tools
-  if [[ $? -ne 0 ]]; then
+  sudo apt install --yes ca-certificates python3
+  KERNEL_DEBS=$(mktemp -d)
+  chmod 755 "$KERNEL_DEBS"
+  for pkg in "linux-image-$KERNEL" "linux-headers-$KERNEL" \
+             "linux-headers-$KERNEL_ABI-common" "linux-kbuild-$KERNEL_ABI"; do
+    echo "Downloading $pkg"
+    python3 -I - "$pkg" "$KERNEL_DEBS" <<'EOF'
+import json, os, sys, urllib.parse, urllib.request
+pkg, dest = sys.argv[1], sys.argv[2]
+base = "https://snapshot.debian.org/mr/binary/" + urllib.parse.quote(pkg, safe="")
+ver = json.load(urllib.request.urlopen(base + "/"))["result"][0]["binary_version"]
+d = json.load(urllib.request.urlopen(base + "/" + urllib.parse.quote(ver, safe="") + "/binfiles?fileinfo=1"))
+r = next(r for r in d["result"] if r["architecture"] in ("amd64", "all"))
+i = d["fileinfo"][r["hash"]][0]
+url = "https://snapshot.debian.org/archive/%s/%s%s/%s" % (i["archive_name"], i["first_seen"], i["path"], i["name"])
+urllib.request.urlretrieve(url, os.path.join(dest, i["name"]))
+EOF
+    if [[ $? -ne 0 ]]; then
+      echo
+      echo "ERROR: downloading $pkg from snapshot.debian.org failed."
+      exit 1
+    fi
+  done
+  chmod 644 "$KERNEL_DEBS"/*.deb
+  sudo apt install --yes "$KERNEL_DEBS"/*.deb
+  if [[ $? -ne 0 || ! -d /lib/modules/$KERNEL ]]; then
     echo
-    echo "ERROR: installing kexec-tools failed."
+    echo "ERROR: installing the packages of the running kernel failed."
     exit 1
   fi
-  # kexec -s (kexec_file_load) is needed when Secure Boot locks down kexec_load
-  sudo kexec -l "/boot/vmlinuz-$NEWEST_KERNEL" --initrd="/boot/initrd.img-$NEWEST_KERNEL" --reuse-cmdline \
-    || sudo kexec -s -l "/boot/vmlinuz-$NEWEST_KERNEL" --initrd="/boot/initrd.img-$NEWEST_KERNEL" --reuse-cmdline
-  if [[ $? -ne 0 ]]; then
-    echo
-    echo "ERROR: loading kernel $NEWEST_KERNEL with kexec failed."
-    exit 1
-  fi
-  sleep 5
-  sync
-  sudo kexec -e
-  echo "ERROR: kexec -e returned, the kernel switch failed."
-  exit 1
+  rm -rf "$KERNEL_DEBS"
 fi
 
 # The QEMU guest agent only makes sense in a QEMU/KVM guest. On bare metal (or
