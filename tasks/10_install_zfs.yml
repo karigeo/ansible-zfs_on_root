@@ -39,6 +39,14 @@
       when:
         - ansible_facts['os_family'] == "Debian"
 
+    - name: Install helpers for the configured network interface types
+      ansible.builtin.apt:
+        name: "{{ network_extra_packages }}"
+        install_recommends: false
+      when:
+        - ansible_facts['os_family'] == "Debian"
+        - network_extra_packages | length > 0
+
     # The "old" kernel links mess up zfsbootmenu generation, so remove them
     # Don't need them for an initial install anyway
     - name: Clean up old kernel links

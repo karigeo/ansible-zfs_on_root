@@ -270,6 +270,14 @@ packages_standard:
   - unattended-upgrades
 
 ###############################################################################
+# [ Network ]##################################################################
+# Helpers classic ifupdown needs for the configured interface types (ifupdown2,
+# installed with Proxmox VE later, does not need them). Without them the new
+# system would come up without the VLAN interfaces.
+network_extra_packages: >-
+  {{ ['vlan'] if (ipv4.vlans | default([], true) | length > 0) else [] }}
+
+###############################################################################
 # [ Misc ]#####################################################################
 # Exists when the live system was booted in UEFI mode (otherwise legacy BIOS)
 efi_firmware_path: "/sys/firmware/efi"
