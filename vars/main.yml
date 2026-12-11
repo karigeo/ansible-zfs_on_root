@@ -295,11 +295,36 @@ network_extra_packages: >-
 # written to /etc/cmdline.d/dracut-network.conf (18_enable_dropbear.yml).
 # zbm_net_macs (fact, list of MAC addresses, one per entry of zbm_net_aliases)
 # is set by the tasks.
-zbm_net_nic: "{{ apply_dropbear_settings.remoteaccess_device }}"
+#
+# remoteaccess_device is resolved to what the image can build: a VLAN becomes
+# <link>.<id> on its parent, a bridge (device or VLAN parent) becomes its first
+# port (the image has no bridges, a VLAN aware bridge passes the tagged frames
+# through the port), and the port is either a bond of ipv4.bonds or a single
+# interface (bootif).
+zbm_net_device: "{{ apply_dropbear_settings.remoteaccess_device }}"
 
-# The bond of ipv4.bonds that remoteaccess_device names (empty if it is a plain interface)
+# The VLAN of ipv4.vlans that remoteaccess_device names (empty if it is not one)
+zbm_net_vlan: >-
+  {{ ipv4.vlans | default([], true) | selectattr('name', 'equalto', zbm_net_device) | list | first | default({}, true) }}
+zbm_net_vlan_id: "{{ zbm_net_vlan.name | regex_search('[0-9]+$') if zbm_net_vlan else '' }}"
+zbm_net_vlan_parent: >-
+  {{ (zbm_net_vlan.vlan_raw_device | default('', true) or (zbm_net_vlan.name.rsplit('.', 1)[0] if '.' in zbm_net_vlan.name else ''))
+     if zbm_net_vlan else '' }}
+
+# What carries the address: the VLAN's parent or the device itself
+zbm_net_base: "{{ zbm_net_vlan_parent if zbm_net_vlan else zbm_net_device }}"
+
+# The bridge of ipv4.bridges that the base names (empty if it is not one)
+zbm_net_bridge: >-
+  {{ ipv4.bridges | default([], true) | selectattr('name', 'equalto', zbm_net_base) | list | first | default({}, true) }}
+
+# Interface or bond that is brought up: the first port of the bridge, otherwise the base itself
+zbm_net_port: >-
+  {{ (zbm_net_bridge.bridge_ports | default([], true) | first | default('', true)) if zbm_net_bridge else zbm_net_base }}
+
+# The bond of ipv4.bonds that the port names (empty if it is a plain interface)
 zbm_net_bond: >-
-  {{ ipv4.bonds | default([], true) | selectattr('name', 'equalto', zbm_net_nic) | list | first | default({}, true) }}
+  {{ ipv4.bonds | default([], true) | selectattr('name', 'equalto', zbm_net_port) | list | first | default({}, true) }}
 
 # Interface names inside the image (not "ethN", which would clash with the kernel's):
 # bootnicN for the slaves of a bond, bootif for a single interface
@@ -307,8 +332,10 @@ zbm_net_aliases: >-
   {{ (range(zbm_net_bond.bond_slaves | length) | map('regex_replace', '^', 'bootnic') | list)
      if zbm_net_bond else ['bootif'] }}
 
-# The interface that gets the address
-zbm_net_iface: "{{ 'bootbond' if zbm_net_bond else 'bootif' }}"
+# The bond or interface, and the interface that gets the address (the VLAN on it, if any)
+zbm_net_link: "{{ 'bootbond' if zbm_net_bond else 'bootif' }}"
+zbm_net_iface: "{{ zbm_net_link ~ '.' ~ zbm_net_vlan_id if zbm_net_vlan else zbm_net_link }}"
+zbm_net_vlan_arg: "{{ ['vlan=' ~ zbm_net_iface ~ ':' ~ zbm_net_link] if zbm_net_vlan else [] }}"
 
 # Bond options in the order dracut applies them (mode first). Same keys and defaults as templates/interfaces.j2;
 # "primary" names the slave inside the image. MTU is not set: ZFSBootMenu works with the default.
@@ -322,7 +349,7 @@ zbm_net_bond_options: >-
      + (['primary=' ~ zbm_net_aliases[zbm_net_bond.bond_slaves.index(zbm_net_bond.bond_primary)]]
         if zbm_net_bond.bond_primary | default('', true) else []) if zbm_net_bond else [] }}
 zbm_net_bond_arg: >-
-  {{ ['bond=' ~ zbm_net_iface ~ ':' ~ (zbm_net_aliases | join(',')) ~ ':' ~ (zbm_net_bond_options | join(','))]
+  {{ ['bond=' ~ zbm_net_link ~ ':' ~ (zbm_net_aliases | join(',')) ~ ':' ~ (zbm_net_bond_options | join(','))]
      if zbm_net_bond else [] }}
 
 zbm_net_ifnames: >-
@@ -335,7 +362,7 @@ zbm_net_ip_arg: >-
            ~ apply_dropbear_settings.remoteaccess_netmask ~ ':' ~ host_name ~ ':' ~ zbm_net_iface ~ ':none') }}
 
 # rd.break: see NEXT_STEPS.md 3.2
-zbm_net_cmdline: "{{ zbm_net_ifnames + zbm_net_bond_arg + [zbm_net_ip_arg, 'rd.break'] }}"
+zbm_net_cmdline: "{{ zbm_net_ifnames + zbm_net_bond_arg + zbm_net_vlan_arg + [zbm_net_ip_arg, 'rd.break'] }}"
 
 ###############################################################################
 # [ Misc ]#####################################################################

@@ -71,16 +71,6 @@
     # [ Setup Dracut Networking for Dropbear ]#################################
     # The image brings up one physical interface on its own, see docs/dropbear-settings.md.
     # Only a message: the unlock prompt on the console works regardless.
-    - name: Warn if the remote access device is a bridge or VLAN
-      ansible.builtin.debug:
-        msg: >-
-          WARNING: remoteaccess_device '{{ apply_dropbear_settings.remoteaccess_device }}' is a bridge or VLAN of ipv4.
-          ZFSBootMenu can only bring up a physical interface or a bond, so remote unlock will probably not work.
-      when:
-        - >-
-          apply_dropbear_settings.remoteaccess_device in
-          (ipv4.bridges | default([], true) + ipv4.vlans | default([], true)) | map(attribute='name')
-
     - name: Warn if the remote access device is part of a bond
       ansible.builtin.debug:
         msg: >-
@@ -103,22 +93,33 @@
           apply_dropbear_settings.remoteaccess_device not in
           (ipv4.bonds | default([], true) + ipv4.bridges | default([], true) + ipv4.vlans | default([], true)) | map(attribute='name')
 
+    - name: Confirm the remote access device can be resolved
+      ansible.builtin.assert:
+        that:
+          - zbm_net_vlan | length == 0 or zbm_net_vlan_parent | length > 0
+          - zbm_net_vlan | length == 0 or (zbm_net_vlan_id | string is match('^[0-9]+$') and zbm_net_vlan_id | int >= 1 and zbm_net_vlan_id | int <= 4094)
+          - zbm_net_bridge | length == 0 or zbm_net_bridge.bridge_ports | default([], true) | length > 0
+        fail_msg: >-
+          ERROR: cannot bring up remoteaccess_device '{{ zbm_net_device }}' in ZFSBootMenu: a VLAN needs a parent
+          (a dotted name like vmbr0.50 or vlan_raw_device) and a VLAN ID of 1-4094 at the end of its name,
+          a bridge needs at least one port
+
     - name: Confirm the remote access network settings are usable
       ansible.builtin.assert:
         that:
           - apply_dropbear_settings.remoteaccess_ip_config in ['dhcp', 'on', 'any', 'dhcp6', 'auto6', 'link6', 'static']
           - >-
             (zbm_net_bond | length > 0 and zbm_net_bond.bond_slaves | default([]) is not string and zbm_net_bond.bond_slaves | default([]) | length > 0)
-            or (zbm_net_bond | length == 0 and zbm_net_nic in ansible_facts and ansible_facts[zbm_net_nic].macaddress is defined)
+            or (zbm_net_bond | length == 0 and zbm_net_port in ansible_facts and ansible_facts[zbm_net_port].macaddress is defined)
         fail_msg: >-
           ERROR: remoteaccess_ip_config must be dhcp, on, any, dhcp6, auto6, link6 or static, and remoteaccess_device
-          '{{ zbm_net_nic }}' must be an interface of this system (found: {{ ansible_facts['interfaces'] | sort | join(', ') }})
-          or a bond of ipv4.bonds with bond_slaves
+          '{{ zbm_net_device }}' must resolve to an interface of this system (found: {{ ansible_facts['interfaces'] | sort | join(', ') }})
+          or to a bond of ipv4.bonds with bond_slaves (resolved to '{{ zbm_net_port }}')
         quiet: true
 
-    - name: Find MAC address of device to listen on ({{ zbm_net_nic }})
+    - name: Find MAC address of device to listen on ({{ zbm_net_port }})
       ansible.builtin.set_fact:
-        zbm_net_macs: ["{{ ansible_facts[zbm_net_nic].macaddress }}"]
+        zbm_net_macs: ["{{ ansible_facts[zbm_net_port].macaddress }}"]
       when:
         - zbm_net_bond | length == 0
 
