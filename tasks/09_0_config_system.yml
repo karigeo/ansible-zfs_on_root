@@ -99,6 +99,28 @@
       loop_control:
         label: "{{ item.name }}"
 
+    - name: Confirm bridge and bridge port options are plausible
+      ansible.builtin.assert:
+        that:
+          - item.bridge_fd | default(0, true) | string is match('^[0-9]+$')
+          - item.bridge_fd | default(0, true) | int <= 30
+          - item.bridge_pvid | default(1, true) | string is match('^[0-9]+$')
+          - item.bridge_pvid | default(1, true) | int >= 1
+          - item.bridge_pvid | default(1, true) | int <= 4094
+          - item.bridge_access | default(1, true) | string is match('^[0-9]+$')
+          - item.bridge_access | default(1, true) | int >= 1
+          - item.bridge_access | default(1, true) | int <= 4094
+          - item.bridge_vids | default('2', true) | string is match('^[0-9]+(-[0-9]+)?([ ,]+[0-9]+(-[0-9]+)?)*$')
+          - not (item.bridge_access | default('', true)) or not (item.bridge_pvid | default('', true) or item.bridge_vids | default('', true))
+        fail_msg: >-
+          ERROR: invalid bridge option on '{{ item.name }}': bridge_fd is 0-30 seconds, bridge_pvid and
+          bridge_access are VLAN IDs 1-4094, bridge_vids is a list/range such as "2-4094" or "10 20 30-40",
+          and bridge_access cannot be combined with bridge_pvid/bridge_vids
+        quiet: true
+      loop: "{{ network_stanzas }}"
+      loop_control:
+        label: "{{ item.name }}"
+
     - name: Copy network config file template
       ansible.builtin.template:
         src: interfaces.j2

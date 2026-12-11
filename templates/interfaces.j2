@@ -1,5 +1,6 @@
-{# Lines shared by all stanza types. "gateway: none" omits the gateway line (e.g. for a VLAN interface or a second subnet) #}
-{% macro common_lines(item) %}
+{# Lines shared by all stanza types. "gateway: none" omits the gateway line (e.g. for a VLAN interface or a second subnet).
+   port=true adds the options of a bridge port (ifupdown2): access VLAN, native VLAN, allowed VLANs #}
+{% macro common_lines(item, port=false) %}
 {% if item.address_type == 'static' %}
     address {{ item.network_address }}
 {% if (item.gateway | default('none')) | string | lower not in ['none', 'null', ''] %}
@@ -8,6 +9,17 @@
 {% endif %}
 {% if item.mtu | default('') %}
     mtu {{ item.mtu }}
+{% endif %}
+{% if port %}
+{% if item.bridge_access | default('') %}
+    bridge-access {{ item.bridge_access }}
+{% endif %}
+{% if item.bridge_pvid | default('') %}
+    bridge-pvid {{ item.bridge_pvid }}
+{% endif %}
+{% if item.bridge_vids | default('') %}
+    bridge-vids {{ item.bridge_vids }}
+{% endif %}
 {% endif %}
 {% endmacro %}
 auto lo
@@ -18,7 +30,7 @@ iface lo inet loopback
 auto {{ iface.name }}
 {% endif %}
 iface {{ iface.name }} inet {{ iface.address_type }}
-{% set common = common_lines(iface) %}
+{% set common = common_lines(iface, true) %}
 {% if common %}{{ common }}{% endif %}
 
 {% endfor %}
@@ -30,11 +42,14 @@ auto {{ bridge.name }}
 iface {{ bridge.name }} inet {{ bridge.address_type }}
 {% set common = common_lines(bridge) %}
 {% if common %}{{ common }}{% endif %}
-    bridge-ports {{ bridge.bridge_ports | join(' ') }}
-    bridge-stp off
-    bridge-fd 0
+    bridge-ports {{ (bridge.bridge_ports | default([], true) | join(' ')) or 'none' }}
+    bridge-stp {{ 'on' if (bridge.bridge_stp | default(false) | string | lower) in ['true', 'on', 'yes'] else 'off' }}
+    bridge-fd {{ bridge.bridge_fd | default(0) }}
 {% if bridge.vlan_aware | default(false) %}
     bridge-vlan-aware yes
+{% if bridge.bridge_pvid | default('') %}
+    bridge-pvid {{ bridge.bridge_pvid }}
+{% endif %}
 {% if bridge.bridge_vids | default('') %}
     bridge-vids {{ bridge.bridge_vids }}
 {% endif %}
