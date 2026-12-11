@@ -36,7 +36,7 @@ apply_dropbear_settings:
   public_key_for_dropbear: ["ssh-ed25519 ABCDEFG user@machine"]
 ```
 
-* `remoteaccess_device` defaults to the first entry of `ipv4.interfaces`. It is matched by its MAC address, so the name of the device inside ZFSBootMenu does not matter.
+* `remoteaccess_device` defaults to the first entry of `ipv4.interfaces`. It is matched by its MAC address, so the name of the device inside ZFSBootMenu does not matter. It can also name a bond of `ipv4.bonds`, see [Network Limits](#network-limits-bonds-bridges-and-vlans).
 * With `remoteaccess_ip_config: "static"` set `remoteaccess_ip`, `remoteaccess_netmask` and `remoteaccess_gateway`.
 * The network configuration is written to `/etc/cmdline.d/dracut-network.conf`. `rd.neednet=1` is not set, so the system still boots without network.
 
@@ -74,13 +74,12 @@ zfsbootmenu ~ >
 
 ### Network Limits: Bonds, Bridges and VLANs
 
-ZFSBootMenu has its own network configuration, independent of `ipv4`: it brings up `remoteaccess_device` alone and untagged, as a plain DHCP or static interface. That is enough when the interface reaches the network by itself, but remote unlock does not work (the console prompt still does) if:
+ZFSBootMenu has its own network configuration, independent of `ipv4`. `remoteaccess_device` selects what it brings up, with the address from `remoteaccess_ip_config` (DHCP or static, not the address of the installed system):
 
-* the interface is a **bond slave** (`ipv4.bonds`): with `802.3ad` the switch usually forwards nothing to a lone port, with `active-backup` it works only while this port is the active one,
-* the network is a **tagged VLAN** (e.g. management on `vmbr0.50`): without a tag the interface cannot reach it,
-* `remoteaccess_device` names a **bond, bridge or VLAN** from `ipv4`: only physical interfaces are supported.
+* a **physical interface** (default): brought up alone and untagged,
+* a **bond** from `ipv4.bonds` (`remoteaccess_device: bond0`): the bond is built in the image from its `bond_slaves`, with `bond_mode`, `bond_miimon`, `bond_xmit_hash_policy`, `bond_lacp_rate` and `bond_primary` (same defaults as the installed system). The slaves are matched by their permanent MAC address (`ethtool -P`), the MTU is not set. With `802.3ad` the switch needs the LAG, as for the installed system.
 
-The role prints a warning or note for these cases when it configures Dropbear. Use a physical interface that reaches the network untagged and alone, for example a spare port or a switch port with a native VLAN.
+Remote unlock does not work (the console prompt still does) if the interface is a **bond slave** brought up alone (with `802.3ad` the switch usually forwards nothing to a lone port, with `active-backup` it works only while this port is the active one: use the bond instead), or if the network is a **tagged VLAN** (e.g. management on `vmbr0.50`: without a tag the interface cannot reach it). Bridges and VLANs are not supported as `remoteaccess_device` yet. The role prints a warning or note for these cases when it configures Dropbear.
 
 ### Changing the Dropbear Banner Text
 

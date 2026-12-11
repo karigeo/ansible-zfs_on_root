@@ -283,7 +283,8 @@ apply_sshd_settings:
 # to enter the encryption passphrase (LUKS or native) remotely. See docs/dropbear-settings.md
 enable_dropbear_support: true
 apply_dropbear_settings:
-  # Physical network device to bring up for remote access
+  # Network device to bring up for remote access: a physical interface or a bond of ipv4.bonds
+  # (a bond slave alone usually does not work, see docs/dropbear-settings.md)
   remoteaccess_device: "{{ ipv4.interfaces[0].name }}"
   # IP configuration for ZFSBootMenu remote access (dracut ip= option):
   # "dhcp", "dhcp6", "on", "any", "auto6", "link6" or "static"

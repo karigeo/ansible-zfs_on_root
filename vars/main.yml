@@ -297,11 +297,33 @@ network_extra_packages: >-
 # is set by the tasks.
 zbm_net_nic: "{{ apply_dropbear_settings.remoteaccess_device }}"
 
-# Interface names inside the image (not "ethN", which would clash with the kernel's)
-zbm_net_aliases: ['bootif']
+# The bond of ipv4.bonds that remoteaccess_device names (empty if it is a plain interface)
+zbm_net_bond: >-
+  {{ ipv4.bonds | default([], true) | selectattr('name', 'equalto', zbm_net_nic) | list | first | default({}, true) }}
+
+# Interface names inside the image (not "ethN", which would clash with the kernel's):
+# bootnicN for the slaves of a bond, bootif for a single interface
+zbm_net_aliases: >-
+  {{ (range(zbm_net_bond.bond_slaves | length) | map('regex_replace', '^', 'bootnic') | list)
+     if zbm_net_bond else ['bootif'] }}
 
 # The interface that gets the address
-zbm_net_iface: "bootif"
+zbm_net_iface: "{{ 'bootbond' if zbm_net_bond else 'bootif' }}"
+
+# Bond options in the order dracut applies them (mode first). Same keys and defaults as templates/interfaces.j2;
+# "primary" names the slave inside the image. MTU is not set: ZFSBootMenu works with the default.
+zbm_net_bond_mode: "{{ zbm_net_bond.bond_mode | default('active-backup', true) if zbm_net_bond else '' }}"
+zbm_net_bond_hash_policy: >-
+  {{ zbm_net_bond.bond_xmit_hash_policy | default('layer2+3' if zbm_net_bond_mode == '802.3ad' else '', true) if zbm_net_bond else '' }}
+zbm_net_bond_options: >-
+  {{ ['mode=' ~ zbm_net_bond_mode, 'miimon=' ~ (zbm_net_bond.bond_miimon | default(100, true))]
+     + (['xmit_hash_policy=' ~ zbm_net_bond_hash_policy] if zbm_net_bond_hash_policy else [])
+     + (['lacp_rate=' ~ zbm_net_bond.bond_lacp_rate] if zbm_net_bond.bond_lacp_rate | default('', true) else [])
+     + (['primary=' ~ zbm_net_aliases[zbm_net_bond.bond_slaves.index(zbm_net_bond.bond_primary)]]
+        if zbm_net_bond.bond_primary | default('', true) else []) if zbm_net_bond else [] }}
+zbm_net_bond_arg: >-
+  {{ ['bond=' ~ zbm_net_iface ~ ':' ~ (zbm_net_aliases | join(',')) ~ ':' ~ (zbm_net_bond_options | join(','))]
+     if zbm_net_bond else [] }}
 
 zbm_net_ifnames: >-
   {{ zbm_net_aliases | zip(zbm_net_macs) | map('join', ':') | map('regex_replace', '^', 'ifname=') | list }}
@@ -313,7 +335,7 @@ zbm_net_ip_arg: >-
            ~ apply_dropbear_settings.remoteaccess_netmask ~ ':' ~ host_name ~ ':' ~ zbm_net_iface ~ ':none') }}
 
 # rd.break: see NEXT_STEPS.md 3.2
-zbm_net_cmdline: "{{ zbm_net_ifnames + [zbm_net_ip_arg, 'rd.break'] }}"
+zbm_net_cmdline: "{{ zbm_net_ifnames + zbm_net_bond_arg + [zbm_net_ip_arg, 'rd.break'] }}"
 
 ###############################################################################
 # [ Misc ]#####################################################################
