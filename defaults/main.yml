@@ -113,6 +113,12 @@ ipv4:
       address_type: manual
       network_address: none
       gateway: none
+  # Optional: bonds of physical interfaces, listed in bond_slaves (names from interfaces). A bond is
+  # used like an interface: it can carry an address or be a bridge port (bridge_ports: [bond0]).
+  # bond_mode (default active-backup, needs no switch setup; 802.3ad = LACP needs a switch LAG),
+  # bond_miimon (default 100), bond_xmit_hash_policy (default layer2+3 for 802.3ad), bond_lacp_rate,
+  # bond_primary. Example: {name: bond0, bond_slaves: [eno1, eno2], bond_mode: 802.3ad, address_type: manual}
+  bonds: []
   bridges:  # List of bridges, each with their bridge-ports (reference to interface.name)
     - name: vmbr0
       address_type: static

@@ -35,6 +35,27 @@ iface {{ iface.name }} inet {{ iface.address_type }}
 
 {% endfor %}
 
+{% for bond in ipv4.bonds | default([], true) %}
+{% set bond_mode = bond.bond_mode | default('active-backup', true) %}
+{% set hash_policy = bond.bond_xmit_hash_policy | default('layer2+3' if bond_mode == '802.3ad' else '', true) %}
+auto {{ bond.name }}
+iface {{ bond.name }} inet {{ bond.address_type }}
+{% set common = common_lines(bond, true) %}
+{% if common %}{{ common }}{% endif %}
+    bond-slaves {{ bond.bond_slaves | join(' ') }}
+    bond-mode {{ bond_mode }}
+    bond-miimon {{ bond.bond_miimon | default(100, true) }}
+{% if hash_policy %}
+    bond-xmit-hash-policy {{ hash_policy }}
+{% endif %}
+{% if bond.bond_lacp_rate | default('', true) %}
+    bond-lacp-rate {{ bond.bond_lacp_rate }}
+{% endif %}
+{% if bond.bond_primary | default('', true) %}
+    bond-primary {{ bond.bond_primary }}
+{% endif %}
+
+{% endfor %}
 {% for bridge in ipv4.bridges | default([], true) %}
 {% if bridge.address_type != 'manual' %}
 auto {{ bridge.name }}
@@ -57,9 +78,7 @@ iface {{ bridge.name }} inet {{ bridge.address_type }}
 
 {% endfor %}
 {% for vlan in ipv4.vlans | default([], true) %}
-{% if vlan.address_type != 'manual' %}
 auto {{ vlan.name }}
-{% endif %}
 iface {{ vlan.name }} inet {{ vlan.address_type }}
 {% set common = common_lines(vlan) %}
 {% if common %}{{ common }}{% endif %}

@@ -75,13 +75,20 @@ ipv4:
   interfaces:  # List of physical interfaces
     - name: eno1
       address_type: manual
+    - name: eno2
+      address_type: manual
+  bonds:  # Optional: bonds of the interfaces above, usable as bridge-ports
+    - name: bond0
+      bond_slaves: [eno1, eno2]
+      bond_mode: 802.3ad
+      address_type: manual
   bridges:  # List of bridges, each with their bridge-ports (reference to interface.name)
     - name: vmbr0
       address_type: static
       network_address: "192.168.100.10/24"
       gateway: 192.168.100.1
       bridge_ports:
-        - eno1
+        - bond0
       vlan_aware: true
       bridge_vids: "2-4094"
   vlans:  # Optional: host VLAN interfaces (e.g. vmbr0.50)
@@ -101,6 +108,8 @@ ipv4:
 * `gateway: none` (or leaving `gateway` out) omits the `gateway` line of a static interface, bridge or VLAN. Only one interface should have a gateway.
 * `ipv4.vlans` is optional (`[]` or omitted: nothing is written). Each entry becomes an `iface <name> inet <address_type>` stanza after the bridges, so the VLAN on a VLAN aware bridge (`vmbr0.50`) gets an address for the host itself. The bridge must carry that VLAN (`bridge_vids`). Same keys as the bridges (`address_type`, `network_address`, `gateway`), plus optionally `vlan_raw_device` for names without a dot (`name: vlan50`, `vlan_raw_device: vmbr0`; the VLAN ID is the number at the end of the name).
 * `mtu` (optional, 68-65535) can be set on every interface, bridge and VLAN, e.g. `mtu: 9000` for jumbo frames on a storage network. Without it the system default (1500) stays. A bridge or VLAN must not have a larger MTU than its ports or parent, so set it on the physical interface as well.
+* Bonds and VLAN interfaces always get an `auto` line, even without an address: they have to be created at boot, which a bridge port or the VLAN's users rely on.
+* `ipv4.bonds` is optional. A bond lists its physical interfaces in `bond_slaves` (each must also be in `ipv4.interfaces`, an interface can be in one bond only) and is used like an interface: it can have an address (`address_type`, `network_address`, `gateway`, `mtu`) or be listed in `bridge_ports` of a bridge. Options: `bond_mode` (`active-backup` by default, which needs no switch configuration; `802.3ad` is LACP and needs a matching link aggregation group on the switch, otherwise the host loses its network), `bond_miimon` (link check in ms, default 100), `bond_xmit_hash_policy` (default `layer2+3` for `802.3ad`, otherwise the kernel default), `bond_lacp_rate` (`slow`/`fast`) and `bond_primary` (one of the slaves, for `active-backup`). Set `mtu` on the physical interfaces as well when the bond has one. The role installs `ifenslave` for the first boot (classic ifupdown); ifupdown2 does not need it.
 * Bridge options (all optional, the defaults are what the role always wrote): `bridge_stp` (`on`/`off`, default `off`), `bridge_fd` (forward delay in seconds, default `0`) and, on a `vlan_aware` bridge, `bridge_pvid` (native VLAN of the bridge itself, default 1). An empty `bridge_ports: []` creates a bridge without ports (`bridge-ports none`), e.g. an internal network behind NAT.
 * Bridge port options (optional, on the physical interface or bond that is listed in `bridge_ports`; they need ifupdown2, i.e. they take effect once Proxmox VE is installed): `bridge_vids` (VLANs allowed on this port, e.g. `"10 20 30-40"`), `bridge_pvid` (untagged/native VLAN) or `bridge_access` (access port: untagged traffic of one VLAN only, cannot be combined with the other two).
 * VLAN interfaces are not used for `/etc/hosts`, which takes the first static bridge or interface address.

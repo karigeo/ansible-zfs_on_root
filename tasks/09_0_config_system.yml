@@ -71,6 +71,42 @@
         fail_msg: "ERROR: ipv4.interfaces must list at least one physical interface, see defaults/main.yml"
         quiet: true
 
+    - name: Confirm bonds are well-formed
+      ansible.builtin.assert:
+        that:
+          - item.name is defined
+          - item.address_type | default('') in ['manual', 'static', 'dhcp']
+          - item.address_type != 'static' or item.network_address | default('none') not in ['none', '']
+          - item.bond_slaves | default([]) is sequence
+          - item.bond_slaves | default([]) is not string
+          - item.bond_slaves | default([]) | length > 0
+          - item.bond_slaves | default([]) | difference(ipv4.interfaces | map(attribute='name')) | length == 0
+          - item.bond_mode | default('active-backup', true) in ['balance-rr', 'active-backup', 'balance-xor', 'broadcast', '802.3ad', 'balance-tlb', 'balance-alb']
+          - item.bond_miimon | default(100, true) | string is match('^[0-9]+$')
+          - item.bond_miimon | default(100, true) | int > 0
+          - item.bond_xmit_hash_policy | default('layer2', true) in ['layer2', 'layer2+3', 'layer3+4', 'encap2+3', 'encap3+4', 'vlan+srcmac']
+          - item.bond_lacp_rate | default('slow', true) | string in ['slow', 'fast']
+          - item.bond_primary | default('', true) == '' or item.bond_primary in item.bond_slaves
+        fail_msg: >-
+          ERROR: ipv4.bonds entry '{{ item.name | default('?') }}' needs a name, an address_type (manual, static or dhcp),
+          a network_address if static, and bond_slaves: a list of names from ipv4.interfaces.
+          Optional: bond_mode (balance-rr, active-backup, balance-xor, broadcast, 802.3ad, balance-tlb, balance-alb),
+          bond_miimon (ms), bond_xmit_hash_policy (layer2, layer2+3, layer3+4, encap2+3, encap3+4, vlan+srcmac),
+          bond_lacp_rate (slow, fast) and bond_primary (one of the bond_slaves)
+        quiet: true
+      loop: "{{ ipv4.bonds | default([], true) }}"
+      loop_control:
+        label: "{{ item.name | default('?') }}"
+
+    - name: Confirm no interface is a slave of two bonds
+      ansible.builtin.assert:
+        that:
+          - (ipv4.bonds | map(attribute='bond_slaves') | flatten | length) == (ipv4.bonds | map(attribute='bond_slaves') | flatten | unique | length)
+        fail_msg: "ERROR: an interface is listed in the bond_slaves of more than one bond"
+        quiet: true
+      when:
+        - ipv4.bonds | default([], true) | length > 1
+
     - name: Confirm host VLAN interfaces are well-formed
       ansible.builtin.assert:
         that:
