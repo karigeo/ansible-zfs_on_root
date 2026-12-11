@@ -123,6 +123,11 @@ ipv4:
       bridge_ports:
         - eno2
       vlan_aware: false
+  # Optional: host VLAN interfaces (L3 interface for the host on a VLAN of a VLAN aware bridge),
+  # same keys as the bridges (address_type, network_address, gateway; "gateway: none" omits the
+  # default route). Example: {name: vmbr0.50, address_type: static, network_address: "10.10.50.254/24", gateway: none}
+  # For names without a dot, set vlan_raw_device (e.g. name vlan50, vlan_raw_device vmbr0).
+  vlans: []
   dns_nameserver: 192.168.100.1
   dns_search_domain: my.do.main
 

@@ -84,6 +84,11 @@ ipv4:
         - eno1
       vlan_aware: true
       bridge_vids: "2-4094"
+  vlans:  # Optional: host VLAN interfaces (e.g. vmbr0.50)
+    - name: vmbr0.50
+      address_type: static
+      network_address: "10.10.50.254/24"
+      gateway: none
   dns_nameserver: 192.168.100.1
   dns_search_domain: my.do.main   # "none" to omit the search line
 ```
@@ -93,6 +98,9 @@ ipv4:
 * Ansible reconnects to the same address after the first reboot, so the new system must come up with the address the live CD had (static address or DHCP reservation).
 * `/etc/hosts` gets the first static address (bridges first), otherwise the live system's address.
 * Use `bridges: []` for a plain host without bridges.
+* `gateway: none` (or leaving `gateway` out) omits the `gateway` line of a static interface, bridge or VLAN. Only one interface should have a gateway.
+* `ipv4.vlans` is optional (`[]` or omitted: nothing is written). Each entry becomes an `iface <name> inet <address_type>` stanza after the bridges, so the VLAN on a VLAN aware bridge (`vmbr0.50`) gets an address for the host itself. The bridge must carry that VLAN (`bridge_vids`). Same keys as the bridges (`address_type`, `network_address`, `gateway`), plus optionally `vlan_raw_device` for names without a dot (`name: vlan50`, `vlan_raw_device: vmbr0`; the VLAN ID is the number at the end of the name).
+* VLAN interfaces are not used for `/etc/hosts`, which takes the first static bridge or interface address.
 
 ## Disable IPv6 Networking
 

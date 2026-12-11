@@ -71,6 +71,22 @@
         fail_msg: "ERROR: ipv4.interfaces must list at least one physical interface, see defaults/main.yml"
         quiet: true
 
+    - name: Confirm host VLAN interfaces are well-formed
+      ansible.builtin.assert:
+        that:
+          - item.name is defined
+          - item.address_type | default('') in ['manual', 'static', 'dhcp']
+          - item.address_type != 'static' or item.network_address | default('none') not in ['none', '']
+          - "'.' in item.name or item.vlan_raw_device | default('') | length > 0"
+        fail_msg: >-
+          ERROR: ipv4.vlans entry '{{ item.name | default('?') }}' needs a name, an address_type
+          (manual, static or dhcp), a network_address if static, and either a dotted name
+          (vmbr0.50) or vlan_raw_device
+        quiet: true
+      loop: "{{ ipv4.vlans | default([], true) }}"
+      loop_control:
+        label: "{{ item.name | default('?') }}"
+
     - name: Copy network config file template
       ansible.builtin.template:
         src: interfaces.j2

@@ -1,3 +1,10 @@
+{# The gateway line is omitted for "gateway: none" (e.g. for a VLAN interface or a second subnet) #}
+{% macro static_lines(item) %}
+    address {{ item.network_address }}
+{% if (item.gateway | default('none')) | string | lower not in ['none', 'null', ''] %}
+    gateway {{ item.gateway }}
+{% endif %}
+{% endmacro %}
 auto lo
 iface lo inet loopback
 
@@ -6,22 +13,16 @@ iface lo inet loopback
 auto {{ iface.name }}
 {% endif %}
 iface {{ iface.name }} inet {{ iface.address_type }}
-{% if iface.address_type == 'static' %}
-    address {{ iface.network_address }}
-    gateway {{ iface.gateway }}
-{% endif %}
+{% if iface.address_type == 'static' %}{{ static_lines(iface) }}{% endif %}
 
 {% endfor %}
 
-{% for bridge in ipv4.bridges | default([]) %}
+{% for bridge in ipv4.bridges | default([], true) %}
 {% if bridge.address_type != 'manual' %}
 auto {{ bridge.name }}
 {% endif %}
 iface {{ bridge.name }} inet {{ bridge.address_type }}
-{% if bridge.address_type == 'static' %}
-    address {{ bridge.network_address }}
-    gateway {{ bridge.gateway }}
-{% endif %}
+{% if bridge.address_type == 'static' %}{{ static_lines(bridge) }}{% endif %}
     bridge-ports {{ bridge.bridge_ports | join(' ') }}
     bridge-stp off
     bridge-fd 0
@@ -30,6 +31,17 @@ iface {{ bridge.name }} inet {{ bridge.address_type }}
 {% if bridge.bridge_vids | default('') %}
     bridge-vids {{ bridge.bridge_vids }}
 {% endif %}
+{% endif %}
+
+{% endfor %}
+{% for vlan in ipv4.vlans | default([], true) %}
+{% if vlan.address_type != 'manual' %}
+auto {{ vlan.name }}
+{% endif %}
+iface {{ vlan.name }} inet {{ vlan.address_type }}
+{% if vlan.address_type == 'static' %}{{ static_lines(vlan) }}{% endif %}
+{% if vlan.vlan_raw_device | default('') %}
+    vlan-raw-device {{ vlan.vlan_raw_device }}
 {% endif %}
 
 {% endfor %}
