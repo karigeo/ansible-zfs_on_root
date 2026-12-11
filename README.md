@@ -166,7 +166,8 @@ all:
                 bridge_ports: ["ens18"]
                 vlan_aware: true
                 bridge_vids: "2-4094"
-            dns_nameserver: 192.168.0.1
+            dns_nameservers:
+              - 192.168.0.1
             dns_search_domain: localdomain
 
       vars:
@@ -205,6 +206,7 @@ all:
   * Apt-Cacher-NG will cache downloaded `apt` packages reducing your internet bandwidth needs for packages
   * The proxy is configured on the live CD and stays configured in the new system (`/etc/apt/apt.conf.d/01proxy`). An unset value becomes `false` (no proxy).
 * Any setting of `defaults/main.yml` (e.g. `disk_encryption_type`, `ipv4`, `apply_dropbear_settings`) can be set per host.
+  * `ipv4` replaces the whole default dictionary, so list everything you need in it: `interfaces`, `dns_nameservers`, `dns_search_domain` and optionally `bonds`, `bridges`, `vlans` (also `mtu`, `routes`, `extra_addresses`, see [Network](docs/computer-config-settings.md#network)).
 
 ---
 
