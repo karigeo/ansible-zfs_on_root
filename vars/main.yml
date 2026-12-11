@@ -280,6 +280,11 @@ network_stanzas: >-
   {{ (ipv4.interfaces | default([], true)) + (ipv4.bonds | default([], true))
      + (ipv4.bridges | default([], true)) + (ipv4.vlans | default([], true)) }}
 
+# Name servers for /etc/resolv.conf: ipv4.dns_nameservers (list), else the older single ipv4.dns_nameserver
+dns_servers: >-
+  {{ ipv4.dns_nameservers if (ipv4.dns_nameservers | default([], true) | length > 0)
+     else [ipv4.dns_nameserver | default('', true)] }}
+
 network_extra_packages: >-
   {{ (['ifenslave'] if (ipv4.bonds | default([], true) | length > 0) else [])
      + (['vlan'] if (ipv4.vlans | default([], true) | length > 0) else []) }}

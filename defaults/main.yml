@@ -96,7 +96,8 @@ ipv6:
 # Written to /etc/network/interfaces. As this is mainly intended to install
 # Proxmox VE, the example uses a static IP on a VLAN aware bridge.
 # address_type can be "manual", "static" or "dhcp"; network_address uses CIDR notation.
-# DNS settings are written to /etc/resolv.conf (dns_search_domain "none" to omit it).
+# DNS settings are written to /etc/resolv.conf: dns_nameservers lists one to three servers
+# (the single dns_nameserver of older configurations still works), dns_search_domain "none" omits the search line.
 # Optional for every interface, bridge and VLAN: mtu (number, e.g. 9000 for jumbo frames; the
 # system default is kept if omitted). A bridge or VLAN MTU must not exceed the MTU of its ports/parent.
 # Optional for every interface, bond, bridge and VLAN with address_type static or dhcp:
@@ -143,7 +144,8 @@ ipv4:
   # default route). Example: {name: vmbr0.50, address_type: static, network_address: "10.10.50.254/24", gateway: none}
   # For names without a dot, set vlan_raw_device (e.g. name vlan50, vlan_raw_device vmbr0).
   vlans: []
-  dns_nameserver: 192.168.100.1
+  dns_nameservers:
+    - 192.168.100.1
   dns_search_domain: my.do.main
 
 ###############################################################################

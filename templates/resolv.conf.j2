@@ -1,4 +1,6 @@
-{% if ipv4.dns_search_domain != 'none' %}
+{% if ipv4.dns_search_domain | default('none') != 'none' %}
 search {{ ipv4.dns_search_domain }}
 {% endif %}
-nameserver {{ ipv4.dns_nameserver }}
+{% for server in dns_servers %}
+nameserver {{ server }}
+{% endfor %}

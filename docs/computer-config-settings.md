@@ -96,7 +96,9 @@ ipv4:
       address_type: static
       network_address: "10.10.50.254/24"
       gateway: none
-  dns_nameserver: 192.168.100.1
+  dns_nameservers:  # one to three servers, in the order they are queried
+    - 192.168.100.1
+    - 192.168.100.2
   dns_search_domain: my.do.main   # "none" to omit the search line
 ```
 
@@ -108,6 +110,7 @@ ipv4:
 * `gateway: none` (or leaving `gateway` out) omits the `gateway` line of a static interface, bridge or VLAN. Only one interface should have a gateway.
 * `ipv4.vlans` is optional (`[]` or omitted: nothing is written). Each entry becomes an `iface <name> inet <address_type>` stanza after the bridges, so the VLAN on a VLAN aware bridge (`vmbr0.50`) gets an address for the host itself. The bridge must carry that VLAN (`bridge_vids`). Same keys as the bridges (`address_type`, `network_address`, `gateway`), plus optionally `vlan_raw_device` for names without a dot (`name: vlan50`, `vlan_raw_device: vmbr0`; the VLAN ID is the number at the end of the name).
 * `mtu` (optional, 68-65535) can be set on every interface, bridge and VLAN, e.g. `mtu: 9000` for jumbo frames on a storage network. Without it the system default (1500) stays. A bridge or VLAN must not have a larger MTU than its ports or parent, so set it on the physical interface as well.
+* `dns_nameservers` is a list of one to three servers (the resolver uses three at most). The single `dns_nameserver: 192.168.100.1` of earlier versions still works; if both are set the list wins. `dns_search_domain` can be left out (same as `none`).
 * Bonds and VLAN interfaces always get an `auto` line, even without an address: they have to be created at boot, which a bridge port or the VLAN's users rely on.
 * `ipv4.bonds` is optional. A bond lists its physical interfaces in `bond_slaves` (each must also be in `ipv4.interfaces`, an interface can be in one bond only) and is used like an interface: it can have an address (`address_type`, `network_address`, `gateway`, `mtu`) or be listed in `bridge_ports` of a bridge. Options: `bond_mode` (`active-backup` by default, which needs no switch configuration; `802.3ad` is LACP and needs a matching link aggregation group on the switch, otherwise the host loses its network), `bond_miimon` (link check in ms, default 100), `bond_xmit_hash_policy` (default `layer2+3` for `802.3ad`, otherwise the kernel default), `bond_lacp_rate` (`slow`/`fast`) and `bond_primary` (one of the slaves, for `active-backup`). Set `mtu` on the physical interfaces as well when the bond has one. The role installs `ifenslave` for the first boot (classic ifupdown); ifupdown2 does not need it.
 * `extra_addresses` and `routes` (optional, on every interface, bond, bridge and VLAN with `address_type` `static` or `dhcp`) add further IPv4 addresses (`extra_addresses: ["10.20.0.2/24"]`) and static routes (`routes: [{network: "10.30.0.0/16", gateway: "10.20.0.1", metric: 200}]`, `metric` optional, `network: default` for a second default route). They are written as `up ip addr replace ...` / `up ip route replace ...` lines (with a matching `down`), which work with ifupdown and ifupdown2 and can be repeated without errors. Use `gateway: none` for the interface itself when the default route belongs to another interface.

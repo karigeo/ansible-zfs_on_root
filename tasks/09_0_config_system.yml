@@ -107,6 +107,16 @@
       when:
         - ipv4.bonds | default([], true) | length > 1
 
+    - name: Confirm DNS name servers are defined
+      ansible.builtin.assert:
+        that:
+          - dns_servers is not string
+          - dns_servers | length >= 1
+          - dns_servers | length <= 3
+          - dns_servers | select('match', '^[0-9A-Fa-f:.]+$') | list | length == dns_servers | length
+        fail_msg: "ERROR: ipv4.dns_nameservers must list one to three IP addresses (glibc uses three at most), got {{ dns_servers }}"
+        quiet: true
+
     - name: Confirm host VLAN interfaces are well-formed
       ansible.builtin.assert:
         that:
