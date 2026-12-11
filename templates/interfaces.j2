@@ -10,6 +10,16 @@
 {% if item.mtu | default('') %}
     mtu {{ item.mtu }}
 {% endif %}
+{# "replace" instead of "add" keeps ifup/ifreload repeatable; works with ifupdown and ifupdown2 #}
+{% for address in item.extra_addresses | default([], true) %}
+    up ip addr replace {{ address }} dev {{ item.name }}
+    down ip addr del {{ address }} dev {{ item.name }} || true
+{% endfor %}
+{% for route in item.routes | default([], true) %}
+{% set metric = (' metric ' ~ route.metric) if route.metric | default('', true) else '' %}
+    up ip route replace {{ route.network }} via {{ route.gateway }} dev {{ item.name }}{{ metric }}
+    down ip route del {{ route.network }} via {{ route.gateway }} dev {{ item.name }}{{ metric }} || true
+{% endfor %}
 {% if port %}
 {% if item.bridge_access | default('') %}
     bridge-access {{ item.bridge_access }}

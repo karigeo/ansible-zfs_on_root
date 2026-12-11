@@ -99,6 +99,9 @@ ipv6:
 # DNS settings are written to /etc/resolv.conf (dns_search_domain "none" to omit it).
 # Optional for every interface, bridge and VLAN: mtu (number, e.g. 9000 for jumbo frames; the
 # system default is kept if omitted). A bridge or VLAN MTU must not exceed the MTU of its ports/parent.
+# Optional for every interface, bond, bridge and VLAN with address_type static or dhcp:
+# extra_addresses (list of further addresses in CIDR notation) and routes (list of
+# {network: 10.30.0.0/16 or default, gateway: 10.20.0.1, metric: 200 (optional)}).
 # Optional for bridges: bridge_stp (default off), bridge_fd (default 0), bridge_pvid (native VLAN of a
 # VLAN aware bridge, default 1); an empty bridge_ports list creates a bridge without ports (internal
 # network). Optional for interfaces that are bridge ports: bridge_pvid, bridge_vids, bridge_access

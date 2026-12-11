@@ -157,6 +157,31 @@
       loop_control:
         label: "{{ item.name }}"
 
+    - name: Confirm extra addresses and static routes are well-formed
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.extra_addresses | default([], true) | length == 0 and item.routes | default([], true) | length == 0)
+            or item.address_type in ['static', 'dhcp']
+          - item.extra_addresses | default([], true) is not string
+          - item.extra_addresses | default([], true) | select('match', ipv4_cidr_regex) | list | length == item.extra_addresses | default([], true) | length
+          - item.routes | default([], true) is not string
+          - item.routes | default([], true) | map(attribute='network', default='') | select('match', ipv4_route_regex) | list | length == item.routes | default([], true) | length
+          - item.routes | default([], true) | map(attribute='gateway', default='') | select('match', ipv4_address_regex) | list | length == item.routes | default([], true) | length
+          - item.routes | default([], true) | map(attribute='metric', default=1) | select('match', '^[0-9]+$') | list | length == item.routes | default([], true) | length
+        fail_msg: >-
+          ERROR: extra_addresses / routes of '{{ item.name }}': they need address_type static or dhcp,
+          extra_addresses is a list of IPv4 addresses in CIDR notation (10.20.0.2/24) and routes is a list of
+          {network: 10.30.0.0/16 (or default), gateway: 10.20.0.1, metric: 200 (optional)}
+        quiet: true
+      vars:
+        ipv4_address_regex: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])[.]){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
+        ipv4_cidr_regex: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])[.]){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/([0-9]|[12][0-9]|3[0-2])$'
+        ipv4_route_regex: '^(default|((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])[.]){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(/([0-9]|[12][0-9]|3[0-2]))?)$'
+      loop: "{{ network_stanzas }}"
+      loop_control:
+        label: "{{ item.name }}"
+
     - name: Copy network config file template
       ansible.builtin.template:
         src: interfaces.j2
