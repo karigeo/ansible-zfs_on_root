@@ -104,18 +104,50 @@
           (a dotted name like vmbr0.50 or vlan_raw_device) and a VLAN ID of 1-4094 at the end of its name,
           a bridge needs at least one port
 
-    - name: Confirm the remote access network settings are usable
+    - name: Confirm remoteaccess_ip_config is valid
       ansible.builtin.assert:
         that:
           - apply_dropbear_settings.remoteaccess_ip_config in ['dhcp', 'on', 'any', 'dhcp6', 'auto6', 'link6', 'static']
-          - >-
-            (zbm_net_bond | length > 0 and zbm_net_bond.bond_slaves | default([]) is not string and zbm_net_bond.bond_slaves | default([]) | length > 0)
-            or (zbm_net_bond | length == 0 and zbm_net_port in ansible_facts and ansible_facts[zbm_net_port].macaddress is defined)
         fail_msg: >-
-          ERROR: remoteaccess_ip_config must be dhcp, on, any, dhcp6, auto6, link6 or static, and remoteaccess_device
-          '{{ zbm_net_device }}' must resolve to an interface of this system (found: {{ ansible_facts['interfaces'] | sort | join(', ') }})
-          or to a bond of ipv4.bonds with bond_slaves (resolved to '{{ zbm_net_port }}')
+          ERROR: remoteaccess_ip_config is '{{ apply_dropbear_settings.remoteaccess_ip_config }}', it must be
+          dhcp, on, any, dhcp6, auto6, link6 or static
         quiet: true
+
+    - name: Confirm the bond of the remote access device has slaves
+      ansible.builtin.assert:
+        that:
+          - zbm_net_bond.bond_slaves | default([]) is not string
+          - zbm_net_bond.bond_slaves | default([]) | length > 0
+        fail_msg: >-
+          ERROR: the bond '{{ zbm_net_port }}' of remoteaccess_device '{{ zbm_net_device }}' needs a list of bond_slaves
+        quiet: true
+      when:
+        - zbm_net_bond | length > 0
+
+    - name: Confirm the remote access device is an interface of this system
+      ansible.builtin.assert:
+        that:
+          - zbm_net_port in ansible_facts['interfaces']
+        fail_msg: >-
+          ERROR: remoteaccess_device '{{ zbm_net_device }}' (physical interface '{{ zbm_net_port }}') is not an
+          interface of this system (found: {{ ansible_facts['interfaces'] | sort | join(', ') }}). Use one of
+          them or a bond, bridge or VLAN of ipv4.bonds, ipv4.bridges or ipv4.vlans.
+        quiet: true
+      when:
+        - zbm_net_bond | length == 0
+
+    # ZFSBootMenu finds the interface by its MAC address (ifname=), so the system must report one
+    - name: Confirm the remote access device reports a MAC address
+      ansible.builtin.assert:
+        that:
+          - (ansible_facts[zbm_net_port] | default({})).macaddress is defined
+        fail_msg: >-
+          ERROR: the interface '{{ zbm_net_port }}' exists but Ansible found no usable MAC address for it
+          (/sys/class/net/{{ zbm_net_port }}/address missing or 00:00:00:00:00:00).
+          Facts of the interface: {{ ansible_facts[zbm_net_port] | default('none') }}
+        quiet: true
+      when:
+        - zbm_net_bond | length == 0
 
     - name: Find MAC address of device to listen on ({{ zbm_net_port }})
       ansible.builtin.set_fact:
@@ -166,6 +198,14 @@
         msg: "{{ zbm_net_cmdline | join(' ') }}"
       when:
         debug | default(false)
+
+    - name: Create directory /etc/cmdline.d
+      ansible.builtin.file:
+        path: /etc/cmdline.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
     # rd.neednet=1 is not set on purpose: it makes the boot fail when no network
     # is available (e.g. laptop without its docking station)
