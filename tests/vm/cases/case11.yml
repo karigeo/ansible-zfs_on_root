@@ -1,0 +1,23 @@
+# Remote unlock over a bond (NEXT_STEPS.md 3.9, case B): 1 disk, UEFI, LUKS.
+# Needs a second NIC on the test VM in the same network (net1, ens19), see README.md.
+disk_devices: [sda]
+disk_encryption_type: luks
+
+ipv4:
+  interfaces:
+    - {name: ens18, address_type: manual}
+    - {name: ens19, address_type: manual}
+  bonds:
+    - {name: bond0, bond_slaves: [ens18, ens19], bond_mode: active-backup, address_type: manual}
+  bridges:
+    - name: vmbr0
+      address_type: static
+      network_address: "192.168.100.33/24"
+      gateway: 192.168.100.1
+      bridge_ports: [bond0]
+      vlan_aware: true
+      bridge_vids: "2-4094"
+  dns_nameservers: [192.168.100.1]
+  dns_search_domain: example.lan
+
+test_remoteaccess_device: bond0

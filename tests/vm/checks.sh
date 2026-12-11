@@ -20,6 +20,8 @@ sec 'refind.conf'; f=/boot/efi/EFI/refind/refind.conf; [ -f "$f" ] && grep -nE '
 sec ifup no-act; ifup --no-act -a 2>&1 | head -20
 sec interfaces; cat /etc/network/interfaces
 sec hosts/resolv; cat /etc/hosts /etc/resolv.conf
+sec 'zbm network (dropbear)'; cat /etc/cmdline.d/dracut-network.conf 2>&1; lsinitrd /boot/efi/EFI/zfsbootmenu/initramfs-bootmenu.img 2>/dev/null | grep -E 'bonding|8021q|bridge\.ko|network-legacy|crypt-ssh' | head -10
+sec 'bonds/vlans'; ip -d -br link; for f in /proc/net/bonding/*; do [ -e "$f" ] && { echo "--- $f"; grep -E 'Bonding Mode|Currently Active|MII Status|Slave Interface|Permanent HW|Aggregator ID' "$f"; }; done
 sec sshd; sshd -T | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication|usepam) '; cat /etc/ssh/sshd_config.d/50-zfs_on_root.conf
 sec pexpect; python3 -c 'import pexpect; print("pexpect", pexpect.__version__)'; ls /usr/lib/python3*/EXTERNALLY-MANAGED
 sec dropbear service; systemctl status dropbear 2>&1 | head -2; dpkg -l | grep -E 'dropbear' | awk '{print $1, $2, $3}'

@@ -40,11 +40,13 @@ zfs_test:
         dns_search_domain: example.lan
 
       enable_dropbear_support: true
+      # A case file cannot override a single key of apply_dropbear_settings (extra vars replace the
+      # whole dictionary, including the key), so the cases set the test_* variables instead.
       apply_dropbear_settings:
-        remoteaccess_device: ens18
-        remoteaccess_ip_config: "dhcp"   # DHCP reservation 192.168.100.33 for the VM MAC
-        remoteaccess_ip: "192.168.100.33"
-        remoteaccess_netmask: "255.255.255.0"
-        remoteaccess_gateway: "192.168.100.1"
+        remoteaccess_device: "{{ test_remoteaccess_device | default('ens18') }}"
+        remoteaccess_ip_config: "{{ test_remoteaccess_ip_config | default('dhcp') }}"   # DHCP reservation 192.168.100.33 for the VM MAC
+        remoteaccess_ip: "{{ test_remoteaccess_ip | default('192.168.100.33') }}"
+        remoteaccess_netmask: "{{ test_remoteaccess_netmask | default('255.255.255.0') }}"
+        remoteaccess_gateway: "{{ test_remoteaccess_gateway | default('192.168.100.1') }}"
         public_key_for_dropbear:
           - "<contents of $ZFS_TEST_DIR/id_ed25519.pub>"

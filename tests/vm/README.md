@@ -105,6 +105,22 @@ bin/vmssh ansible@<vm ip> 'sudo bash -s' < checks.sh
 | 9 | `runcase 9 4 ovmf scsi none` (raidz2) |
 | 10 | Reinstall: `runcase 10 2 ovmf scsi none`; on the installed system `efibootmgr -n <DVD entry>` and reboot (live CD once, EFI vars and disks stay), `waitssh live`, `play 10 --tags bootstrap --skip-tags confirm_defaults` |
 
+Network cases for remote unlock over a bond or a tagged VLAN (`NEXT_STEPS.md` 3.9). The VM needs hardware that
+`vmprep` does not create (the token has no `VM.Config.Network`): add it once by hand and keep it for the other cases
+(a second NIC is unused by them; the live system only configures `ens18`).
+
+| Case | Command | VM prerequisite |
+|------|---------|-----------------|
+| 11 (bond) | `runcase 11 1 ovmf scsi luks` | second NIC `net1` (shows up as `ens19`) in the same network as `net0` |
+| 12 (VLAN) | `VM_SCAN_NET=<vlan net> runcase 12 1 ovmf scsi luks` | `net0` with `trunks=50` and no `tag`; VLAN 50 reachable from the controller |
+| 13 (VLAN on bond) | `VM_SCAN_NET=<vlan net> runcase 13 1 ovmf scsi luks` | both: `net0` and `net1` with `trunks=50` |
+
+Adapt the addresses, VLAN ID and gateway in `cases/case12.yml` and `case13.yml` to your network. The cases set the
+`test_*` variables of the inventory example (copy the `apply_dropbear_settings` block of the current
+`inventory.yml.example` to your `inventory.yml`). Besides the usual checks, look at the new "zbm network" and
+"bonds/vlans" sections of `checks.sh`: the image command line, `bonding`/`8021q` in the ZFSBootMenu image, the bond state.
+Rerun check: `bin/play 11 --tags install_dropbear` on the installed system must leave `/etc/cmdline.d/dracut-network.conf` unchanged.
+
 Disk failure test (multi-disk): power off, `pve PUT /nodes/{node}/qemu/{vmid}/config delete=scsi0 'boot=order=scsi1;ide2'`, start.
 
 ## Notes

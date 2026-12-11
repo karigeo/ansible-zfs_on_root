@@ -77,12 +77,11 @@ zfsbootmenu ~ >
 ZFSBootMenu has its own network configuration, independent of `ipv4`. `remoteaccess_device` selects what it brings up, with the address from `remoteaccess_ip_config` (DHCP or static, not the address of the installed system):
 
 * a **physical interface** (default): brought up alone and untagged,
-* a **bond** from `ipv4.bonds` (`remoteaccess_device: bond0`): the bond is built in the image from its `bond_slaves`, with `bond_mode`, `bond_miimon`, `bond_xmit_hash_policy`, `bond_lacp_rate` and `bond_primary` (same defaults as the installed system). The slaves are matched by their permanent MAC address (`ethtool -P`), the MTU is not set. With `802.3ad` the switch needs the LAG, as for the installed system.
-
+* a **bond** from `ipv4.bonds` (`remoteaccess_device: bond0`): the bond is built in the image from its `bond_slaves`, with `bond_mode`, `bond_miimon`, `bond_xmit_hash_policy`, `bond_lacp_rate` and `bond_primary` (same defaults as the installed system). The slaves are matched by their permanent MAC address (`ethtool -P`), the MTU is not set. With `802.3ad` the switch needs the LAG, as for the installed system,
 * a **VLAN** from `ipv4.vlans` (`remoteaccess_device: vmbr0.50`): a tagged interface on the VLAN's parent, named `<link>.<id>` in the image. The VLAN ID is the number at the end of the name. When the parent is a bridge, the image uses the bridge's first port (a bond or an interface), because it has no bridges and a VLAN aware bridge passes the tagged frames through its port anyway,
 * a **bridge** from `ipv4.bridges` (`remoteaccess_device: vmbr0`): its first port, untagged.
 
-The image does not take addresses from `ipv4`: `remoteaccess_ip_config`/`remoteaccess_ip` apply to the device you chose, so with a VLAN give a DHCP server on that VLAN or the static address, netmask and gateway of the VLAN.
+The image does not take addresses from `ipv4`: `remoteaccess_ip_config`/`remoteaccess_ip` apply to the device you chose, so for a VLAN use `dhcp` only if a DHCP server answers on that VLAN, otherwise `static` with an address, netmask and gateway of that VLAN.
 
 Remote unlock does not work (the console prompt still does) if the interface is a **bond slave** brought up alone (with `802.3ad` the switch usually forwards nothing to a lone port, with `active-backup` it works only while this port is the active one: name the bond instead), or if the network is a **tagged VLAN** but the device is the bare interface (without a tag it cannot reach it: name the VLAN). The role prints a warning or note for these cases when it configures Dropbear.
 

@@ -1,0 +1,30 @@
+# Remote unlock over a VLAN on a bond (NEXT_STEPS.md 3.9, case D): case 11 and case 12 combined.
+# Needs the second NIC (net1) and "trunks=50" on both NICs, see README.md and case12.yml.
+# Run with VM_SCAN_NET set to the VLAN's network, e.g. VM_SCAN_NET=10.10.50 bin/runcase 13 1 ovmf scsi luks
+disk_devices: [sda]
+disk_encryption_type: luks
+
+ipv4:
+  interfaces:
+    - {name: ens18, address_type: manual}
+    - {name: ens19, address_type: manual}
+  bonds:
+    - {name: bond0, bond_slaves: [ens18, ens19], bond_mode: active-backup, address_type: manual}
+  bridges:
+    - name: vmbr0
+      address_type: static
+      network_address: "192.168.100.33/24"
+      gateway: 192.168.100.1
+      bridge_ports: [bond0]
+      vlan_aware: true
+      bridge_vids: "2-4094"
+  vlans:
+    - {name: vmbr0.50, address_type: static, network_address: "10.10.50.33/24", gateway: none}
+  dns_nameservers: [192.168.100.1]
+  dns_search_domain: example.lan
+
+test_remoteaccess_device: vmbr0.50
+test_remoteaccess_ip_config: static
+test_remoteaccess_ip: "10.10.50.34"
+test_remoteaccess_netmask: "255.255.255.0"
+test_remoteaccess_gateway: "10.10.50.1"

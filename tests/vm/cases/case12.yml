@@ -1,0 +1,28 @@
+# Remote unlock over a tagged VLAN (NEXT_STEPS.md 3.9, case C): 1 disk, UEFI, LUKS.
+# The VM NIC needs "trunks=50" without "tag" (README.md), VLAN 50 needs a network the controller can reach.
+# Adapt the addresses to your network; ZFSBootMenu gets its own static address on the VLAN.
+# Run with VM_SCAN_NET set to the VLAN's network, e.g. VM_SCAN_NET=10.10.50 bin/runcase 12 1 ovmf scsi luks
+disk_devices: [sda]
+disk_encryption_type: luks
+
+ipv4:
+  interfaces:
+    - {name: ens18, address_type: manual}
+  bridges:
+    - name: vmbr0
+      address_type: static
+      network_address: "192.168.100.33/24"
+      gateway: 192.168.100.1
+      bridge_ports: [ens18]
+      vlan_aware: true
+      bridge_vids: "2-4094"
+  vlans:
+    - {name: vmbr0.50, address_type: static, network_address: "10.10.50.33/24", gateway: none}
+  dns_nameservers: [192.168.100.1]
+  dns_search_domain: example.lan
+
+test_remoteaccess_device: vmbr0.50
+test_remoteaccess_ip_config: static
+test_remoteaccess_ip: "10.10.50.34"
+test_remoteaccess_netmask: "255.255.255.0"
+test_remoteaccess_gateway: "10.10.50.1"
