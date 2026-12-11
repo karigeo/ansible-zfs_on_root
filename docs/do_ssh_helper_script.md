@@ -35,6 +35,6 @@ sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.ta
 gsettings set org.gnome.desktop.media-handling automount false
 ```
 
-The script also installs `vim`, `htop`, `btop` and `qemu-guest-agent` (and starts the agent), which is optional.
+The script also installs `vim`, `htop` and `btop`, which is optional. In a QEMU/KVM guest (detected with `systemd-detect-virt`) it also installs and starts `qemu-guest-agent`; on bare metal and other hypervisors it does not.
 
 [Back to README.md](../README.md)

@@ -38,8 +38,17 @@ if [[ $? -ne 0 ]]; then
   exit
 fi
 
+# The QEMU guest agent only makes sense in a QEMU/KVM guest. On bare metal (or
+# other hypervisors) its service waits for a virtio port that never appears.
+PACKAGES="openssh-server vim python3 python3-apt python3-pexpect mdadm btop htop"
+VIRT=$(systemd-detect-virt --vm 2>/dev/null)
+case "$VIRT" in
+  kvm|qemu) QEMU_GUEST=true; PACKAGES="$PACKAGES qemu-guest-agent" ;;
+  *)        QEMU_GUEST=false ;;
+esac
+
 # install SSH Server and Python to allow ansible to connect
-sudo apt install --yes openssh-server vim python3 python3-apt python3-pexpect mdadm btop htop qemu-guest-agent
+sudo apt install --yes $PACKAGES
 if [[ $? -ne 0 ]]; then
   echo
   echo "ERROR: installing required packages failed."
@@ -55,8 +64,10 @@ gsettings set org.gnome.desktop.media-handling automount false
 # Disable hibernating, suspend, etc on Debian Live CD:
 sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
 
-#Enable qemu guest agent:
-sudo systemctl start qemu-guest-agent
+# Enable qemu guest agent (QEMU/KVM guests only):
+if [[ $QEMU_GUEST == true ]]; then
+  sudo systemctl start qemu-guest-agent
+fi
 
 # # Run btop and kill it directly after start just to initialize btop.conf
 # btop &
