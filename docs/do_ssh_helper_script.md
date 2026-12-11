@@ -26,6 +26,7 @@ sudo passwd ansible
 echo "ansible ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/99_sudo_include_file
 sudo visudo -cf /etc/sudoers.d/99_sudo_include_file
 
+sudo apt update
 sudo apt install --yes openssh-server python3 python3-apt python3-pexpect mdadm
 sudo swapoff -a
 sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target

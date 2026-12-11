@@ -29,6 +29,15 @@ if [[ $? -ne 0 ]]; then
   exit
 fi
 
+# The package lists on the live image are as old as the image; superseded
+# package versions are gone from the mirror, so refresh them first.
+sudo apt update
+if [[ $? -ne 0 ]]; then
+  echo
+  echo "ERROR: updating the package lists failed, check the network connection."
+  exit
+fi
+
 # install SSH Server and Python to allow ansible to connect
 sudo apt install --yes openssh-server vim python3 python3-apt python3-pexpect mdadm btop htop qemu-guest-agent
 if [[ $? -ne 0 ]]; then
