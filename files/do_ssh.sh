@@ -29,6 +29,24 @@ if [[ $? -ne 0 ]]; then
   exit
 fi
 
+# The live image lists its boot medium as an apt source. A netboot only fetches
+# the root filesystem, so that source does not exist and apt update fails on it.
+LIVE_MEDIUM=/run/live/medium
+if [[ ! -d $LIVE_MEDIUM/dists ]]; then
+  for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+    [[ -f $f ]] && grep -q "file:$LIVE_MEDIUM" "$f" \
+      && sudo sed -i -E "\\|^[[:space:]]*deb.*file:$LIVE_MEDIUM|s|^|# |" "$f"
+  done
+  for f in /etc/apt/sources.list.d/*.sources; do
+    [[ -f $f ]] && grep -q "file:$LIVE_MEDIUM" "$f" || continue
+    # deb822: mark the stanza naming the medium as disabled
+    awk -v m="file:$LIVE_MEDIUM" 'BEGIN { RS = ""; ORS = "\n\n" }
+      index($0, m) { gsub(/(^|\n)Enabled:[^\n]*/, ""); sub(/^\n/, ""); $0 = $0 "\nEnabled: no" }
+      { print }' "$f" > /tmp/live-medium.sources \
+      && sudo cp /tmp/live-medium.sources "$f"
+  done
+fi
+
 # The package lists on the live image are as old as the image; superseded
 # package versions are gone from the mirror, so refresh them first.
 sudo apt update
